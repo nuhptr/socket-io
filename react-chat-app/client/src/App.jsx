@@ -1,49 +1,72 @@
-import { useState, useEffect } from "react";
-import io from "socket.io-client";
+import { useCallback, useEffect, useRef } from "react"
+import { createSocketTransport } from "./adapters/socket-transport.adapter.js"
+import { useChatViewState } from "./hooks/useChatViewState.js"
+import { createChatConfiguration } from "./models/chat-configuration.model.js"
+import { createChatMessageValidator } from "./models/chat-message.model.js"
+import { ChatPresenter } from "./presenters/chat.presenter.js"
+import { ChatView } from "./views/ChatView.jsx"
 
-const socket = io("http://localhost:5000");
+/**
+ * Thin composition root wiring React state to the passive `ChatView` contract and `ChatPresenter`.
+ * Instantiates configuration, validator, and Socket.IO transport dependencies once on mount.
+ *
+ * @returns {JSX.Element} Mounted chat application view.
+ */
+export function App() {
+   const { messages, draftMessage, connectionStatus, errorMessage, passiveView } =
+      useChatViewState()
+   const presenterReference = useRef(null)
 
-function App() {
-  const [messages, setMessages] = useState([]);
-  const [messageInput, setMessageInput] = useState("");
+   useEffect(() => {
+      const chatConfiguration = createChatConfiguration()
+      const socketTransport = createSocketTransport({
+         serverAddress: chatConfiguration.socketServerAddress,
+      })
+      const messageValidator = createChatMessageValidator(chatConfiguration.maximumMessageLength)
+      const chatPresenter = new ChatPresenter({
+         view: passiveView,
+         transport: socketTransport,
+         messageValidator,
+      })
 
-  useEffect(() => {
-    socket.on("message", (message) => {
-      setMessages([...messages, message]);
-    });
+      presenterReference.current = chatPresenter
+      chatPresenter.initialize()
 
-    return () => {
-      socket.off("message");
-    };
-  }, [messages]);
+      return () => {
+         chatPresenter.dispose()
+         presenterReference.current = null
+      }
+   }, [passiveView])
 
-  const sendMessage = () => {
-    if (messageInput.trim() !== "") {
-      socket.emit("message", messageInput);
-      setMessageInput("");
-    }
-  };
+   /**
+    * Forwards draft edits from `ChatView` to the active `ChatPresenter` instance.
+    *
+    * @param {string} nextDraft Updated draft input text.
+    * @returns {void}
+    */
+   const handleDraftChange = useCallback((nextDraft) => {
+      presenterReference.current?.handleDraftChange(nextDraft)
+   }, [])
 
-  return (
-    <div className="App">
-      <h1>Simple Chat App</h1>
+   /**
+    * Forwards form submission from `ChatView` to the active `ChatPresenter` instance.
+    *
+    * @returns {void}
+    */
+   const handleSendMessage = useCallback(() => {
+      presenterReference.current?.handleSendMessage()
+   }, [])
 
-      <input
-        type="text"
-        value={messageInput}
-        onChange={(e) => setMessageInput(e.target.value)}
-        placeholder="Type your message..."
+   return (
+      <ChatView
+         messages={messages}
+         draftMessage={draftMessage}
+         connectionStatus={connectionStatus}
+         errorMessage={errorMessage}
+         onDraftChange={handleDraftChange}
+         onSendMessage={handleSendMessage}
       />
-
-      <button onClick={sendMessage}>Send</button>
-
-      <div className="messages">
-        {messages.map((message, index) => (
-          <div key={index}>{message}</div>
-        ))}
-      </div>
-    </div>
-  );
+   )
 }
 
-export default App;
+export default App

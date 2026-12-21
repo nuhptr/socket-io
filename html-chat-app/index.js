@@ -1,28 +1,60 @@
-// 1. Import packages
-import express from "express";
-import http from "http";
-import { Server } from "socket.io";
+import express from "express"
+import http from "node:http"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { Server } from "socket.io"
+import {
+   createConsoleLoggerAdapter,
+   createSecurityHeadersMiddleware,
+   createSocketTransportAdapter,
+} from "./adapters/chat-server.adapter.js"
+import { ChatMessageValidator } from "./models/chat-message.model.js"
+import { createServerConfiguration } from "./models/server-configuration.model.js"
+import { SlidingWindowRateLimiter } from "./models/sliding-window-rate-limiter.model.js"
+import { ChatPresenter } from "./presenters/chat.presenter.js"
 
-// 2. Create Instances & Make Server
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
+/**
+ * Bootstraps Express static serving, hardened Socket.IO transport, domain policies, and ChatPresenter.
+ * Use-case: Serves as the thin composition root for the html-chat-app module.
+ *
+ * @returns {void}
+ */
+export function startApplication() {
+   const serverConfiguration = createServerConfiguration(process.env)
+   const moduleDirectoryPath = dirname(fileURLToPath(import.meta.url))
+   const expressApplication = express()
+   const httpServer = http.createServer(expressApplication)
 
-// 3. Serve Static Files
-app.use(express.static("public"));
+   expressApplication.disable("x-powered-by")
+   expressApplication.use(createSecurityHeadersMiddleware(serverConfiguration.allowedClientOrigin))
+   expressApplication.use(express.static(join(moduleDirectoryPath, "public")))
 
-// 5. Create Connection
-io.on("connection", (socket) => {
-  console.log("User Connected Successfully ✅");
+   const socketServer = new Server(httpServer, {
+      maxHttpBufferSize: serverConfiguration.maxHttpBufferSize,
+      cors: {
+         origin: serverConfiguration.allowedClientOrigin,
+         methods: ["GET", "POST"],
+      },
+   })
 
-  socket.on("chat message", (msg) => {
-    io.emit("chat message", msg);
-  });
+   const chatPresenter = new ChatPresenter({
+      transportPort: createSocketTransportAdapter(socketServer),
+      loggerPort: createConsoleLoggerAdapter(),
+      messageValidator: new ChatMessageValidator({
+         maximumLength: serverConfiguration.maxMessageLength,
+      }),
+      rateLimiter: new SlidingWindowRateLimiter({
+         maximumEvents: serverConfiguration.rateLimitMaxEvents,
+         windowMilliseconds: serverConfiguration.rateLimitWindowMs,
+      }),
+   })
+   chatPresenter.registerHandlers()
 
-  socket.on("disconnect", () => {
-    console.log("User Disconnected ❌");
-  });
-});
+   httpServer.listen(serverConfiguration.port, () => {
+      console.info(`Server listening on port ${serverConfiguration.port}`)
+   })
+}
 
-// 6. Run Server
-server.listen(3000, () => console.log("listening on :3000"));
+if (import.meta.main) {
+   startApplication()
+}
