@@ -9,6 +9,20 @@ export const DEFAULT_SOCKET_SERVER_ADDRESS = "http://localhost:5000"
 export const MAX_MESSAGE_LENGTH = 500
 
 /**
+ * Resolves a valid positive integer character limit for chat message validation.
+ *
+ * @param {unknown} maximumLength Caller-provided maximum character limit.
+ * @returns {number} Positive integer character limit.
+ */
+export function resolveMaximumMessageLength(maximumLength) {
+   if (Number.isInteger(maximumLength) && maximumLength > 0) {
+      return maximumLength
+   }
+
+   return MAX_MESSAGE_LENGTH
+}
+
+/**
  * Validates and normalizes the Socket.IO server address from environment configuration.
  * Ensures only safe HTTP or HTTPS endpoints are accepted, falling back to localhost otherwise.
  *
@@ -41,10 +55,9 @@ export function resolveSocketServerAddress(candidateServerAddress) {
 
 /**
  * Builds an immutable client configuration object for the chat application.
- * Used at the composition root to inject environment-derived settings without coupling modules to Vite globals.
  *
- * @param {Record<string, unknown> | undefined} environmentVariables Optional environment map, defaulting to `import.meta.env`.
- * @returns {{ socketServerAddress: string, maximumMessageLength: number }} Frozen client configuration object.
+ * @param {Record<string, unknown> | undefined} environmentVariables Optional environment map.
+ * @returns {{ socketServerAddress: string, maximumMessageLength: number }} Frozen configuration.
  */
 export function createChatConfiguration(environmentVariables = import.meta.env) {
    const socketServerAddress = resolveSocketServerAddress(

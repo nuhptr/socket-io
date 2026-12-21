@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { createSocketTransport } from "./adapters/socket-transport.adapter.js"
+import { useChatViewState } from "./hooks/useChatViewState.js"
 import { createChatConfiguration } from "./models/chat-configuration.model.js"
 import { createChatMessageValidator } from "./models/chat-message.model.js"
 import { ChatPresenter } from "./presenters/chat.presenter.js"
@@ -12,55 +13,11 @@ import { ChatView } from "./views/ChatView.jsx"
  * @returns {JSX.Element} Mounted chat application view.
  */
 export function App() {
-   const [messages, setMessages] = useState([])
-   const [draftMessage, setDraftMessage] = useState("")
-   const [connectionStatus, setConnectionStatus] = useState("disconnected")
-   const [errorMessage, setErrorMessage] = useState("")
+   const { messages, draftMessage, connectionStatus, errorMessage, passiveView } =
+      useChatViewState()
    const presenterReference = useRef(null)
 
    useEffect(() => {
-      const passiveView = {
-         /**
-          * Appends a received message using a functional state update to avoid stale closures.
-          *
-          * @param {string} incomingMessage Normalized message received from the server.
-          * @returns {void}
-          */
-         appendMessage(incomingMessage) {
-            setMessages((previousMessages) => [...previousMessages, incomingMessage])
-         },
-
-         /**
-          * Synchronizes the controlled draft input state in React.
-          *
-          * @param {string} nextDraft Updated draft string.
-          * @returns {void}
-          */
-         setDraftMessage(nextDraft) {
-            setDraftMessage(nextDraft)
-         },
-
-         /**
-          * Updates the displayed connection status string.
-          *
-          * @param {string} nextConnectionStatus Current socket connection state.
-          * @returns {void}
-          */
-         setConnectionStatus(nextConnectionStatus) {
-            setConnectionStatus(nextConnectionStatus)
-         },
-
-         /**
-          * Updates the active validation or server error banner text.
-          *
-          * @param {string} nextErrorMessage Error description or empty string to clear.
-          * @returns {void}
-          */
-         setErrorMessage(nextErrorMessage) {
-            setErrorMessage(nextErrorMessage)
-         },
-      }
-
       const chatConfiguration = createChatConfiguration()
       const socketTransport = createSocketTransport({
          serverAddress: chatConfiguration.socketServerAddress,
@@ -79,7 +36,7 @@ export function App() {
          chatPresenter.dispose()
          presenterReference.current = null
       }
-   }, [])
+   }, [passiveView])
 
    /**
     * Forwards draft edits from `ChatView` to the active `ChatPresenter` instance.

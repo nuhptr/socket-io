@@ -1,4 +1,8 @@
 import {
+   validateRateLimiterEvaluationInputs,
+   validateRateLimiterOptions,
+} from "./rate-limiter-validation.model.js"
+import {
    DEFAULT_SOCKET_RATE_LIMIT_MAX_EVENTS,
    DEFAULT_SOCKET_RATE_LIMIT_WINDOW_MILLISECONDS,
 } from "./server-configuration.model.js"
@@ -29,19 +33,7 @@ export class SlidingWindowRateLimiter {
          timestampProvider = () => Date.now(),
       } = options
 
-      if (!Number.isSafeInteger(maximumEvents) || maximumEvents < 1) {
-         throw new Error("Invalid maximumEvents: expected a positive safe integer.")
-      }
-
-      if (!Number.isSafeInteger(windowMilliseconds) || windowMilliseconds < 1) {
-         throw new Error("Invalid windowMilliseconds: expected a positive safe integer.")
-      }
-
-      if (typeof timestampProvider !== "function") {
-         throw new TypeError(
-            "Invalid timestampProvider: expected a function returning milliseconds.",
-         )
-      }
+      validateRateLimiterOptions(maximumEvents, windowMilliseconds, timestampProvider)
 
       this.maximumEvents = maximumEvents
       this.windowMilliseconds = windowMilliseconds
@@ -56,16 +48,12 @@ export class SlidingWindowRateLimiter {
     * prunes expired timestamps outside the rolling window and records allowed events.
     *
     * @param {string} socketIdentifier - Unique identifier of the connected client socket.
-    * @param {number} [currentTimestamp=this.timestampProvider()] - Current epoch time in milliseconds.
+    * @param {number} [currentTimestamp=this.timestampProvider()] - Current epoch time in ms.
     * @returns {boolean} `true` when the event is within quota; `false` when rate-limited.
     */
    isAllowed(socketIdentifier, currentTimestamp = this.timestampProvider()) {
-      if (typeof socketIdentifier !== "string" || socketIdentifier.trim().length === 0) {
+      if (!validateRateLimiterEvaluationInputs(socketIdentifier, currentTimestamp)) {
          return false
-      }
-
-      if (typeof currentTimestamp !== "number" || !Number.isFinite(currentTimestamp)) {
-         throw new TypeError("Invalid currentTimestamp: expected a finite number.")
       }
 
       const windowStartTimestamp = currentTimestamp - this.windowMilliseconds

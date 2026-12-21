@@ -32,5 +32,7 @@ Each module is a standalone, alphabetically ordered **MVP (Model–View–Presen
    - Always use full descriptive names (`httpRequest`, `httpResponse`, `socketServer`, `expressApplication`, `chatMessage`, `submitEvent`, `index`).
 4. **JSDoc Use-Case Comments (`/** */`)**:
    - Document every class, function, method, and event handler with `/** ... */` explaining its use-case.
-5. **Repository Naming**:
+5. **Max 100 Lines per Code File (`< 100` Lines)**:
+   - Keep every source, view, stylesheet, and test file strictly under 100 lines (`< 100` lines). Split cohesive responsibilities before any file reaches 100 lines.
+6. **Repository Naming**:
    - Keep `readme.md` and `agents.md` lowercase and folder names in alphabetical kebab-case without numeric prefixes.

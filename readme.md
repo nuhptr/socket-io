@@ -89,6 +89,7 @@ socket-io/
 ├── agents.md
 ├── readme.md
 ├── basic-server-connection/
+│   ├── adapters/
 │   ├── bun.lock
 │   ├── index.js
 │   ├── package.json
@@ -97,6 +98,7 @@ socket-io/
 │   ├── tests/
 │   └── views/
 ├── connect-and-disconnect/
+│   ├── adapters/
 │   ├── bun.lock
 │   ├── index.js
 │   ├── package.json
@@ -105,6 +107,7 @@ socket-io/
 │   ├── tests/
 │   └── views/
 ├── emit-events/
+│   ├── adapters/
 │   ├── bun.lock
 │   ├── index.js
 │   ├── package.json
@@ -113,6 +116,7 @@ socket-io/
 │   ├── tests/
 │   └── views/
 ├── html-chat-app/
+│   ├── adapters/
 │   ├── bun.lock
 │   ├── index.js
 │   ├── package.json
@@ -130,6 +134,7 @@ socket-io/
     │   ├── src/
     │   │   ├── App.jsx
     │   │   ├── adapters/
+    │   │   ├── hooks/
     │   │   ├── main.jsx
     │   │   ├── models/
     │   │   ├── presenters/
@@ -138,6 +143,7 @@ socket-io/
     │   ├── tests/
     │   └── vite.config.js
     └── server/
+        ├── adapters/
         ├── bun.lock
         ├── index.js
         ├── package.json

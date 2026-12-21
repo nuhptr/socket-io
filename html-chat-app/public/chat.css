@@ -1,0 +1,19 @@
+#messages {
+   list-style-type: none;
+   margin: 0;
+   padding: 0;
+}
+
+#messages li {
+   padding: 5px 10px;
+}
+
+#messages li:nth-child(odd) {
+   background: #eee;
+}
+
+#chat-error {
+   color: #b00020;
+   min-height: 1.25rem;
+   margin: 0.5rem 0;
+}

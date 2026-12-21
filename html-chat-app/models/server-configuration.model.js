@@ -1,3 +1,5 @@
+import { parseAllowedOrigin, parseBoundedInteger } from "./configuration-parsers.model.js"
+
 const DEFAULT_PORT = 3000
 const DEFAULT_ALLOWED_ORIGIN = "http://localhost:3000"
 const DEFAULT_MAX_HTTP_BUFFER_SIZE = 16384
@@ -5,76 +7,7 @@ const DEFAULT_MAX_MESSAGE_LENGTH = 500
 const DEFAULT_RATE_LIMIT_MAX_EVENTS = 20
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 10000
 
-/**
- * Parses and validates a bounded integer environment variable.
- * Use-case: Ensures ports, payload limits, message lengths, and rate-limit thresholds stay within safe bounds.
- *
- * @param {string | undefined} rawValue - Raw environment variable string.
- * @param {number} fallbackValue - Default integer used when the variable is unset.
- * @param {number} minimumValue - Inclusive lower bound for validation.
- * @param {number} maximumValue - Inclusive upper bound for validation.
- * @param {string} variableName - Environment variable name for descriptive errors.
- * @returns {number} Validated integer value.
- */
-export function parseBoundedInteger(
-   rawValue,
-   fallbackValue,
-   minimumValue,
-   maximumValue,
-   variableName,
-) {
-   if (rawValue === undefined || rawValue === "") {
-      return fallbackValue
-   }
-
-   const trimmedValue = String(rawValue).trim()
-   if (!/^\d+$/.test(trimmedValue)) {
-      throw new RangeError(
-         `${variableName} must be an integer between ${minimumValue} and ${maximumValue}`,
-      )
-   }
-
-   const parsedNumber = Number.parseInt(trimmedValue, 10)
-   if (parsedNumber < minimumValue || parsedNumber > maximumValue) {
-      throw new RangeError(`${variableName} must be between ${minimumValue} and ${maximumValue}`)
-   }
-
-   return parsedNumber
-}
-
-/**
- * Parses and validates an explicit HTTP or HTTPS CORS origin.
- * Use-case: Prevents wildcard or malformed origins from weakening Socket.IO cross-origin boundaries.
- *
- * @param {string | undefined} rawOrigin - Raw STANDALONE_CLIENT_ORIGIN string.
- * @param {string} fallbackOrigin - Default origin used when the variable is unset.
- * @returns {string} Validated origin string without trailing slashes.
- */
-export function parseAllowedOrigin(rawOrigin, fallbackOrigin) {
-   const candidateOrigin =
-      rawOrigin === undefined || String(rawOrigin).trim() === ""
-         ? fallbackOrigin
-         : String(rawOrigin).trim()
-
-   if (candidateOrigin === "*") {
-      throw new TypeError("STANDALONE_CLIENT_ORIGIN must be an explicit origin and cannot be '*'")
-   }
-
-   let parsedUrl
-   try {
-      parsedUrl = new URL(candidateOrigin)
-   } catch (parseError) {
-      throw new TypeError("STANDALONE_CLIENT_ORIGIN must be a valid HTTP or HTTPS URL", {
-         cause: parseError,
-      })
-   }
-
-   if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-      throw new TypeError("STANDALONE_CLIENT_ORIGIN must use http: or https: protocol")
-   }
-
-   return parsedUrl.origin
-}
+export { parseAllowedOrigin, parseBoundedInteger }
 
 /**
  * Builds an immutable, validated server configuration model from environment variables.

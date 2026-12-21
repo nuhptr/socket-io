@@ -1,168 +1,75 @@
+import {
+   assertPresenterDependencies,
+   resolveDraftErrorMessage,
+   resolveNormalizedIncomingMessage,
+   subscribePresenterTransport,
+} from "./chat-presenter-guards.js"
+
 /**
- * Coordinates real-time chat interactions between the passive view, transport adapter, and message validator.
- * Contains zero React or DOM dependencies so all presentation logic remains deterministic and unit-testable.
+ * Coordinates real-time chat interactions between the passive view, transport, and validator.
+ * Contains zero React or DOM dependencies so presentation logic remains deterministic and testable.
  */
 export class ChatPresenter {
-   /**
-    * Creates a new `ChatPresenter` with explicitly injected MVP dependencies.
-    *
-    * @param {{
-    *   view: {
-    *     appendMessage: (incomingMessage: string) => void,
-    *     setDraftMessage: (nextDraft: string) => void,
-    *     setConnectionStatus: (connectionStatus: string) => void,
-    *     setErrorMessage: (errorMessage: string) => void,
-    *   },
-    *   transport: {
-    *     connect: () => void,
-    *     disconnect: () => void,
-    *     sendMessage: (messageText: string) => void,
-    *     subscribeToMessages: (listener: (incomingMessage: unknown) => void) => () => void,
-    *     subscribeToConnectionChange: (listener: (connectionStatus: string) => void) => () => void,
-    *     subscribeToServerErrors: (listener: (errorReason: string) => void) => () => void,
-    *   },
-    *   messageValidator: {
-    *     validateOutgoingMessage: (rawMessage: unknown) => { valid: boolean, sanitizedMessage: string, rejectionReason: string },
-    *     normalizeIncomingMessage?: (rawIncomingMessage: unknown) => string | null,
-    *   },
-    * }} dependencies Injected view, transport, and validator abstractions.
-    */
-   constructor({ view, transport, messageValidator }) {
-      if (!view || !transport || !messageValidator) {
-         throw new TypeError("ChatPresenter requires view, transport, and messageValidator.")
-      }
-
-      this.view = view
-      this.transport = transport
-      this.messageValidator = messageValidator
+   /** Injects required view, transport, and validator abstractions. */
+   constructor(dependencies) {
+      assertPresenterDependencies(dependencies ?? {})
+      this.view = dependencies.view
+      this.transport = dependencies.transport
+      this.messageValidator = dependencies.messageValidator
       this.draftMessage = ""
       this.unsubscribeCallbacks = []
       this.isInitialized = false
    }
 
-   /**
-    * Subscribes once to transport events and opens the real-time connection.
-    * Eliminates stale listener re-subscription bugs by relying on `view.appendMessage`.
-    *
-    * @returns {void}
-    */
+   /** Subscribes once to transport channels and opens the real-time connection. */
    initialize() {
-      if (this.isInitialized) {
-         return
-      }
-
+      if (this.isInitialized) return
       this.isInitialized = true
       this.view.setConnectionStatus("connecting")
-
-      const unsubscribeMessages = this.transport.subscribeToMessages((incomingMessage) => {
-         this.handleIncomingMessage(incomingMessage)
+      this.unsubscribeCallbacks = subscribePresenterTransport(this.transport, {
+         onMessage: (incomingMessage) => this.handleIncomingMessage(incomingMessage),
+         onConnectionChange: (nextConnectionStatus) =>
+            this.handleConnectionChange(nextConnectionStatus),
+         onServerError: (serverErrorReason) => this.handleServerError(serverErrorReason),
       })
-
-      const unsubscribeConnection = this.transport.subscribeToConnectionChange(
-         (nextConnectionStatus) => {
-            this.handleConnectionChange(nextConnectionStatus)
-         },
-      )
-
-      const unsubscribeServerErrors = this.transport.subscribeToServerErrors(
-         (serverErrorReason) => {
-            this.handleServerError(serverErrorReason)
-         },
-      )
-
-      this.unsubscribeCallbacks = [
-         unsubscribeMessages,
-         unsubscribeConnection,
-         unsubscribeServerErrors,
-      ]
-
       this.transport.connect()
    }
 
-   /**
-    * Normalizes an incoming message from the transport and appends it to the passive view.
-    *
-    * @param {unknown} rawIncomingMessage Raw payload emitted by the chat server.
-    * @returns {void}
-    */
+   /** Normalizes an incoming message payload and appends it to the passive view. */
    handleIncomingMessage(rawIncomingMessage) {
-      if (typeof this.messageValidator.normalizeIncomingMessage === "function") {
-         const normalizedMessage =
-            this.messageValidator.normalizeIncomingMessage(rawIncomingMessage)
-
-         if (normalizedMessage !== null) {
-            this.view.appendMessage(normalizedMessage)
-         }
-
-         return
-      }
-
-      if (typeof rawIncomingMessage === "string" && rawIncomingMessage.trim().length > 0) {
-         this.view.appendMessage(rawIncomingMessage.trim())
-      }
+      const normalizedMessage = resolveNormalizedIncomingMessage(
+         this.messageValidator,
+         rawIncomingMessage,
+      )
+      if (normalizedMessage !== null) this.view.appendMessage(normalizedMessage)
    }
 
-   /**
-    * Updates the passive view whenever the underlying transport connection state changes.
-    *
-    * @param {string} nextConnectionStatus Current transport status (`"connecting"`, `"connected"`, `"disconnected"`, or `"error"`).
-    * @returns {void}
-    */
+   /** Propagates transport connection state changes to the passive view. */
    handleConnectionChange(nextConnectionStatus) {
       this.view.setConnectionStatus(nextConnectionStatus)
    }
 
-   /**
-    * Surfaces server-side validation or rate-limit errors to the passive view.
-    *
-    * @param {string} serverErrorReason Error description sent by the server.
-    * @returns {void}
-    */
+   /** Surfaces server-side validation or rate-limit errors to the passive view. */
    handleServerError(serverErrorReason) {
       this.view.setErrorMessage(serverErrorReason)
    }
 
-   /**
-    * Updates the controlled draft message and clears stale validation errors on valid input.
-    *
-    * @param {string} nextDraft Updated draft string from the chat input control.
-    * @returns {void}
-    */
+   /** Updates the controlled draft message and clears stale errors on valid input. */
    handleDraftChange(nextDraft) {
       const normalizedDraft = typeof nextDraft === "string" ? nextDraft : ""
       this.draftMessage = normalizedDraft
       this.view.setDraftMessage(normalizedDraft)
-
-      if (normalizedDraft.length === 0) {
-         this.view.setErrorMessage("")
-         return
-      }
-
-      if (normalizedDraft.trim().length > 0) {
-         const validationResult = this.messageValidator.validateOutgoingMessage(normalizedDraft)
-
-         if (validationResult.valid) {
-            this.view.setErrorMessage("")
-         } else {
-            this.view.setErrorMessage(validationResult.rejectionReason)
-         }
-      }
+      const nextErrorMessage = resolveDraftErrorMessage(this.messageValidator, normalizedDraft)
+      if (nextErrorMessage !== null) this.view.setErrorMessage(nextErrorMessage)
    }
 
-   /**
-    * Validates the current draft message and emits it through the transport when valid.
-    * Surfaces validation failures to the view without clearing the user's draft.
-    *
-    * @returns {boolean} True when the message passed validation and was sent; otherwise false.
-    */
+   /** Validates the current draft and emits it via transport, surfacing errors if invalid. */
    handleSendMessage() {
       const validationResult = this.messageValidator.validateOutgoingMessage(this.draftMessage)
-
       if (!validationResult.valid) {
          this.view.setErrorMessage(validationResult.rejectionReason)
          return false
       }
-
       this.view.setErrorMessage("")
       this.transport.sendMessage(validationResult.sanitizedMessage)
       this.draftMessage = ""
@@ -170,34 +77,13 @@ export class ChatPresenter {
       return true
    }
 
-   /**
-    * Detaches all registered transport listeners and closes the active connection.
-    *
-    * @returns {void}
-    */
+   /** Detaches all transport listeners and disconnects the underlying socket. */
    dispose() {
       for (const unsubscribeCallback of this.unsubscribeCallbacks) {
-         if (typeof unsubscribeCallback === "function") {
-            unsubscribeCallback()
-         }
+         if (typeof unsubscribeCallback === "function") unsubscribeCallback()
       }
-
       this.unsubscribeCallbacks = []
       this.transport.disconnect()
       this.isInitialized = false
    }
-}
-
-/**
- * Factory helper for instantiating a configured `ChatPresenter`.
- *
- * @param {{
- *   view: object,
- *   transport: object,
- *   messageValidator: object,
- * }} dependencies Injected MVP dependencies.
- * @returns {ChatPresenter} Configured presenter instance.
- */
-export function createChatPresenter(dependencies) {
-   return new ChatPresenter(dependencies)
 }
