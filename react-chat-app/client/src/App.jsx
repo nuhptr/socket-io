@@ -1,49 +1,115 @@
-import { useState, useEffect } from "react";
-import io from "socket.io-client";
+import { useCallback, useEffect, useRef, useState } from "react"
+import { createSocketTransport } from "./adapters/socket-transport.adapter.js"
+import { createChatConfiguration } from "./models/chat-configuration.model.js"
+import { createChatMessageValidator } from "./models/chat-message.model.js"
+import { ChatPresenter } from "./presenters/chat.presenter.js"
+import { ChatView } from "./views/ChatView.jsx"
 
-const socket = io("http://localhost:5000");
+/**
+ * Thin composition root wiring React state to the passive `ChatView` contract and `ChatPresenter`.
+ * Instantiates configuration, validator, and Socket.IO transport dependencies once on mount.
+ *
+ * @returns {JSX.Element} Mounted chat application view.
+ */
+export function App() {
+   const [messages, setMessages] = useState([])
+   const [draftMessage, setDraftMessage] = useState("")
+   const [connectionStatus, setConnectionStatus] = useState("disconnected")
+   const [errorMessage, setErrorMessage] = useState("")
+   const presenterReference = useRef(null)
 
-function App() {
-  const [messages, setMessages] = useState([]);
-  const [messageInput, setMessageInput] = useState("");
+   useEffect(() => {
+      const passiveView = {
+         /**
+          * Appends a received message using a functional state update to avoid stale closures.
+          *
+          * @param {string} incomingMessage Normalized message received from the server.
+          * @returns {void}
+          */
+         appendMessage(incomingMessage) {
+            setMessages((previousMessages) => [...previousMessages, incomingMessage])
+         },
 
-  useEffect(() => {
-    socket.on("message", (message) => {
-      setMessages([...messages, message]);
-    });
+         /**
+          * Synchronizes the controlled draft input state in React.
+          *
+          * @param {string} nextDraft Updated draft string.
+          * @returns {void}
+          */
+         setDraftMessage(nextDraft) {
+            setDraftMessage(nextDraft)
+         },
 
-    return () => {
-      socket.off("message");
-    };
-  }, [messages]);
+         /**
+          * Updates the displayed connection status string.
+          *
+          * @param {string} nextConnectionStatus Current socket connection state.
+          * @returns {void}
+          */
+         setConnectionStatus(nextConnectionStatus) {
+            setConnectionStatus(nextConnectionStatus)
+         },
 
-  const sendMessage = () => {
-    if (messageInput.trim() !== "") {
-      socket.emit("message", messageInput);
-      setMessageInput("");
-    }
-  };
+         /**
+          * Updates the active validation or server error banner text.
+          *
+          * @param {string} nextErrorMessage Error description or empty string to clear.
+          * @returns {void}
+          */
+         setErrorMessage(nextErrorMessage) {
+            setErrorMessage(nextErrorMessage)
+         },
+      }
 
-  return (
-    <div className="App">
-      <h1>Simple Chat App</h1>
+      const chatConfiguration = createChatConfiguration()
+      const socketTransport = createSocketTransport({
+         serverAddress: chatConfiguration.socketServerAddress,
+      })
+      const messageValidator = createChatMessageValidator(chatConfiguration.maximumMessageLength)
+      const chatPresenter = new ChatPresenter({
+         view: passiveView,
+         transport: socketTransport,
+         messageValidator,
+      })
 
-      <input
-        type="text"
-        value={messageInput}
-        onChange={(e) => setMessageInput(e.target.value)}
-        placeholder="Type your message..."
+      presenterReference.current = chatPresenter
+      chatPresenter.initialize()
+
+      return () => {
+         chatPresenter.dispose()
+         presenterReference.current = null
+      }
+   }, [])
+
+   /**
+    * Forwards draft edits from `ChatView` to the active `ChatPresenter` instance.
+    *
+    * @param {string} nextDraft Updated draft input text.
+    * @returns {void}
+    */
+   const handleDraftChange = useCallback((nextDraft) => {
+      presenterReference.current?.handleDraftChange(nextDraft)
+   }, [])
+
+   /**
+    * Forwards form submission from `ChatView` to the active `ChatPresenter` instance.
+    *
+    * @returns {void}
+    */
+   const handleSendMessage = useCallback(() => {
+      presenterReference.current?.handleSendMessage()
+   }, [])
+
+   return (
+      <ChatView
+         messages={messages}
+         draftMessage={draftMessage}
+         connectionStatus={connectionStatus}
+         errorMessage={errorMessage}
+         onDraftChange={handleDraftChange}
+         onSendMessage={handleSendMessage}
       />
-
-      <button onClick={sendMessage}>Send</button>
-
-      <div className="messages">
-        {messages.map((message, index) => (
-          <div key={index}>{message}</div>
-        ))}
-      </div>
-    </div>
-  );
+   )
 }
 
-export default App;
+export default App

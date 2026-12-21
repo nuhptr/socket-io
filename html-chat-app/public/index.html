@@ -1,57 +1,130 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Simple Chat App</title>
-    <script src="/socket.io/socket.io.js"></script>
-    <style>
-      #messages {
-        list-style-type: none;
-        margin: 0;
-        padding: 0;
-      }
+   <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>Simple Chat App</title>
+      <style>
+         #messages {
+            list-style-type: none;
+            margin: 0;
+            padding: 0;
+         }
 
-      #messages li {
-        padding: 5px 10px;
-      }
+         #messages li {
+            padding: 5px 10px;
+         }
 
-      #messages li:nth-child(odd) {
-        background: #eee;
-      }
-    </style>
-  </head>
-  <body>
-    <ul id="messages"></ul>
+         #messages li:nth-child(odd) {
+            background: #eee;
+         }
 
-    <form id="form" action="">
-      <input id="input" autocomplete="off" />
-      <button>Send</button>
-    </form>
+         #chat-error {
+            color: #b00020;
+            min-height: 1.25rem;
+            margin: 0.5rem 0;
+         }
+      </style>
+   </head>
+   <body>
+      <ul id="messages"></ul>
+      <p id="chat-error" role="status" aria-live="polite"></p>
 
-    <script>
-      // 1. Select DOM Elements
-      const form = document.getElementById("form");
-      const input = document.getElementById("input");
+      <form id="form" action="">
+         <input id="input" autocomplete="off" maxlength="500" />
+         <button type="submit">Send</button>
+      </form>
 
-      // 2. Create instance of socket.
-      const socket = io();
+      <script src="/socket.io/socket.io.js"></script>
+      <script type="module">
+         const messageForm = document.getElementById("form")
+         const messageInput = document.getElementById("input")
+         const messageList = document.getElementById("messages")
+         const errorStatusElement = document.getElementById("chat-error")
+         const socketClient = window.io()
 
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        if (input.value) {
-          // 3. Providing Data "to" the server
-          socket.emit("chat message", input.value);
-          input.value = "";
-        }
-      });
+         /**
+          * Displays or clears a passive error notice using textContent.
+          * Use-case: Communicates validation or rate-limit feedback without HTML injection risks.
+          *
+          * @param {string} errorText - Error notice text to show to the user.
+          * @returns {void}
+          */
+         function renderErrorNotice(errorText) {
+            if (errorStatusElement) {
+               errorStatusElement.textContent = errorText
+            }
+         }
 
-      // 4. Receiving/Getting data "from" the server
-      socket.on("chat message", (msg) => {
-        const item = document.createElement("li");
-        item.textContent = msg;
-        document.getElementById("messages").appendChild(item);
-      });
-    </script>
-  </body>
+         /**
+          * Appends a validated chat message into the DOM list using textContent.
+          * Use-case: Prevents cross-site scripting (XSS) when rendering user-submitted messages.
+          *
+          * @param {string} chatMessage - Sanitized message broadcast from the server.
+          * @returns {void}
+          */
+         function appendChatMessage(chatMessage) {
+            if (!messageList) {
+               return
+            }
+
+            const listItem = document.createElement("li")
+            listItem.textContent = chatMessage
+            messageList.appendChild(listItem)
+         }
+
+         /**
+          * Handles chat form submissions and emits trimmed non-empty messages to the server.
+          * Use-case: Captures user input cleanly without reloading the page.
+          *
+          * @param {SubmitEvent} submitEvent - Form submission event.
+          * @returns {void}
+          */
+         function handleChatFormSubmit(submitEvent) {
+            submitEvent.preventDefault()
+
+            if (!messageInput) {
+               return
+            }
+
+            const trimmedMessage = messageInput.value.trim()
+            if (trimmedMessage.length === 0) {
+               return
+            }
+
+            renderErrorNotice("")
+            socketClient.emit("chat message", trimmedMessage)
+            messageInput.value = ""
+         }
+
+         /**
+          * Handles incoming 'chat message' broadcasts from the Socket.IO server.
+          * Use-case: Renders broadcast chat text in the passive DOM list.
+          *
+          * @param {string} chatMessage - Broadcast chat message payload.
+          * @returns {void}
+          */
+         function handleIncomingChatMessage(chatMessage) {
+            appendChatMessage(chatMessage)
+         }
+
+         /**
+          * Handles server-side validation or rate-limit 'chat error' notices.
+          * Use-case: Informs the sender when a submitted message was rejected.
+          *
+          * @param {string} errorMessage - Rejection explanation sent by ChatPresenter.
+          * @returns {void}
+          */
+         function handleChatError(errorMessage) {
+            renderErrorNotice(errorMessage)
+         }
+
+         if (messageForm) {
+            messageForm.addEventListener("submit", handleChatFormSubmit)
+         }
+
+         socketClient.on("chat message", handleIncomingChatMessage)
+         socketClient.on("chat error", handleChatError)
+      </script>
+   </body>
 </html>
