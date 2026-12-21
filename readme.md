@@ -12,7 +12,7 @@ Each module is organized as an independent, Bun-powered package with unit tests 
 
 - **MVP + SOLID Separation**: Models handle configuration parsing, message validation, and rate limiting; Presenters orchestrate socket lifecycles through injected ports; Views remain passive.
 - **Varlock Schema Validation**: Environment configuration is defined and type-checked in [`.env.schema`](.env.schema) with zero plaintext secrets.
-- **Defensive HTTP & Socket.IO Defaults**: `x-powered-by` disabled, strict security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cross-Origin-Resource-Policy`), origin-scoped CORS, bounded `maxHttpBufferSize`, sliding-window rate limiting, and XSS-safe DOM/JSX rendering.
+- **Defensive HTTP & Socket.IO Defaults**: `x-powered-by` disabled, strict security headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cross-Origin-Resource-Policy`), origin-scoped CORS, bounded `maxHttpBufferSize`, sliding-window rate limiting, and XSS-safe DOM/JSX rendering.
 
 ## Modules
 
@@ -95,6 +95,7 @@ socket-io/
 │   ├── package.json
 │   ├── models/
 │   ├── presenters/
+│   ├── public/
 │   ├── tests/
 │   └── views/
 ├── connect-and-disconnect/
@@ -104,6 +105,7 @@ socket-io/
 │   ├── package.json
 │   ├── models/
 │   ├── presenters/
+│   ├── public/
 │   ├── tests/
 │   └── views/
 ├── emit-events/
@@ -113,6 +115,7 @@ socket-io/
 │   ├── package.json
 │   ├── models/
 │   ├── presenters/
+│   ├── public/
 │   ├── tests/
 │   └── views/
 ├── html-chat-app/

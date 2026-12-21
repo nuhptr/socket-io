@@ -49,11 +49,14 @@ describe("server-configuration.model (html-chat-app)", () => {
    })
 
    /**
-    * Verifies invalid CORS origins and out-of-range chat policy values are rejected.
+    * Verifies invalid CORS origins, credentialed URLs, and out-of-range chat policy values are rejected.
     * Use-case: Prevents unsafe configuration from starting the chat server.
     */
-   it("rejects unsafe CORS origins and out-of-range chat limits", () => {
+   it("rejects unsafe CORS origins, credentialed URLs, and out-of-range chat limits", () => {
       expect(() => parseAllowedOrigin("*", "http://localhost:3000")).toThrow(TypeError)
+      expect(() =>
+         parseAllowedOrigin("http://user:pass@localhost:3000", "http://localhost:3000"),
+      ).toThrow(TypeError)
       expect(() => parseBoundedInteger("3000", 500, 1, 2000, "MAX_MESSAGE_LENGTH")).toThrow(
          RangeError,
       )

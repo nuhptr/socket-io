@@ -10,6 +10,7 @@
  * @returns {void}
  */
 export function applySecurityHeadersMiddleware(httpRequest, httpResponse, nextMiddleware) {
+   httpResponse.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
    httpResponse.setHeader("X-Content-Type-Options", "nosniff")
    httpResponse.setHeader("X-Frame-Options", "DENY")
    httpResponse.setHeader("Referrer-Policy", "no-referrer")

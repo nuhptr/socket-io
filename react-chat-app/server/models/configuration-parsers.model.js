@@ -1,12 +1,8 @@
 /**
  * Parses and validates an integer environment variable within inclusive bounds.
- *
- * Use-case: Ensures runtime configuration values such as ports, payload byte limits,
- * and rate-limiting thresholds fail fast with clear errors instead of silently coercing
- * malformed strings into unexpected numbers.
- *
+ * Use-case: Ensures ports, buffer sizes, and rate-limit settings fail fast on bad inputs.
  * @param {string | undefined} rawValue - Raw string value read from environment variables.
- * @param {number} defaultValue - Fallback integer used when the variable is unset or blank.
+ * @param {number} defaultValue - Fallback integer when the variable is unset or blank.
  * @param {string} variableName - Environment variable name included in error messages.
  * @param {number} [minimumValue=1] - Minimum permitted integer value.
  * @param {number} [maximumValue=Number.MAX_SAFE_INTEGER] - Maximum permitted integer value.
@@ -50,10 +46,7 @@ export function parseIntegerConfigurationValue(
 
 /**
  * Parses and validates the allowed CORS client origin URL.
- *
- * Use-case: Prevents accidental open wildcard (`*`) or malformed origin configuration
- * on Express and Socket.IO CORS middleware.
- *
+ * Use-case: Rejects wildcards, embedded credentials, paths, queries, and non-HTTP origins.
  * @param {string | undefined} rawOrigin - Raw origin string from `CLIENT_ORIGIN`.
  * @param {string} defaultOrigin - Default origin used when `CLIENT_ORIGIN` is unset or blank.
  * @returns {string} Canonical origin string (`scheme://host[:port]`).
@@ -72,22 +65,27 @@ export function parseClientOriginValue(rawOrigin, defaultOrigin) {
       throw new Error("Invalid CLIENT_ORIGIN: wildcard '*' is not permitted.")
    }
 
-   let parsedUrl
+   let parsedOriginUrl
    try {
-      parsedUrl = new URL(trimmedOrigin)
+      parsedOriginUrl = new URL(trimmedOrigin)
    } catch {
       throw new Error("Invalid CLIENT_ORIGIN: must be a valid http or https origin URL.")
    }
 
-   const hasValidProtocol = parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:"
+   const hasValidProtocol =
+      parsedOriginUrl.protocol === "http:" || parsedOriginUrl.protocol === "https:"
+   const hasEmbeddedCredentials =
+      parsedOriginUrl.username.length > 0 || parsedOriginUrl.password.length > 0
    const hasUnexpectedPathOrQuery =
-      parsedUrl.pathname !== "/" || parsedUrl.search.length > 0 || parsedUrl.hash.length > 0
+      parsedOriginUrl.pathname !== "/" ||
+      parsedOriginUrl.search.length > 0 ||
+      parsedOriginUrl.hash.length > 0
 
-   if (!hasValidProtocol || hasUnexpectedPathOrQuery) {
+   if (!hasValidProtocol || hasEmbeddedCredentials || hasUnexpectedPathOrQuery) {
       throw new Error(
-         "Invalid CLIENT_ORIGIN: must be an http or https origin without paths, queries, or hashes.",
+         "Invalid CLIENT_ORIGIN: must be an http or https origin without credentials, paths, queries, or hashes.",
       )
    }
 
-   return parsedUrl.origin
+   return parsedOriginUrl.origin
 }

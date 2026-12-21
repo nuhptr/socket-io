@@ -39,11 +39,14 @@ describe("server-configuration.model (connect-and-disconnect)", () => {
    })
 
    /**
-    * Verifies unsafe origins and out-of-range numeric values fail validation.
-    * Use-case: Blocks wildcard CORS and malformed numeric overrides at startup.
+    * Verifies unsafe origins, credentialed URLs, and out-of-range numeric values fail validation.
+    * Use-case: Blocks wildcard CORS, embedded credentials, and malformed numeric overrides at startup.
     */
-   it("rejects invalid origins and out-of-bounds integers", () => {
+   it("rejects invalid origins, credentialed URLs, and out-of-bounds integers", () => {
       expect(() => parseAllowedOrigin("*", "http://localhost:3000")).toThrow(TypeError)
+      expect(() =>
+         parseAllowedOrigin("http://user:pass@localhost:3000", "http://localhost:3000"),
+      ).toThrow(TypeError)
       expect(() => parseBoundedInteger("0", 3000, 1, 65535, "PORT")).toThrow(RangeError)
    })
 })

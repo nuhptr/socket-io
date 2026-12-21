@@ -5,14 +5,14 @@ const errorStatusElement = document.getElementById("chat-error")
 const socketClient = window.io()
 
 /**
- * Displays or clears a passive error notice using textContent.
- * Use-case: Communicates validation or rate-limit feedback without HTML injection risks.
+ * Displays or clears a passive error notice using textContent after type verification.
+ * Use-case: Communicates validation or rate-limit feedback without HTML injection or type coercion risks.
  *
- * @param {string} errorText - Error notice text to show to the user.
+ * @param {unknown} errorText - Error notice text to show to the user.
  * @returns {void}
  */
 function renderErrorNotice(errorText) {
-   if (errorStatusElement) {
+   if (errorStatusElement && typeof errorText === "string") {
       errorStatusElement.textContent = errorText
    }
 }
@@ -25,7 +25,7 @@ function renderErrorNotice(errorText) {
  * @returns {void}
  */
 function appendChatMessage(chatMessage) {
-   if (!messageList) {
+   if (!messageList || typeof chatMessage !== "string") {
       return
    }
 
@@ -73,7 +73,7 @@ function handleIncomingChatMessage(chatMessage) {
  * Handles server-side validation or rate-limit 'chat error' notices.
  * Use-case: Informs the sender when a submitted message was rejected.
  *
- * @param {string} errorMessage - Rejection explanation sent by ChatPresenter.
+ * @param {unknown} errorMessage - Rejection explanation sent by ChatPresenter.
  * @returns {void}
  */
 function handleChatError(errorMessage) {

@@ -17,14 +17,15 @@ import { ConnectionLifecyclePresenter } from "./presenters/connection-lifecycle.
  *
  * @returns {void}
  */
-function startApplication() {
+export function startApplication() {
    const serverConfiguration = createServerConfiguration(process.env)
    const moduleDirectoryPath = dirname(fileURLToPath(import.meta.url))
    const expressApplication = express()
    const httpServer = http.createServer(expressApplication)
 
    expressApplication.disable("x-powered-by")
-   expressApplication.use(createSecurityHeadersMiddleware())
+   expressApplication.use(createSecurityHeadersMiddleware(serverConfiguration.allowedClientOrigin))
+   expressApplication.use(express.static(join(moduleDirectoryPath, "public")))
 
    /**
     * Serves the passive lifecycle demo HTML page for the root route.
@@ -57,4 +58,6 @@ function startApplication() {
    })
 }
 
-startApplication()
+if (import.meta.main) {
+   startApplication()
+}

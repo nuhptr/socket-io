@@ -39,11 +39,14 @@ describe("server-configuration.model (emit-events)", () => {
    })
 
    /**
-    * Verifies wildcard origins and invalid integers are rejected.
+    * Verifies wildcard origins, credentialed URLs, and invalid integers are rejected.
     * Use-case: Enforces strict origin and buffer configuration invariants.
     */
-   it("rejects wildcard origins and out-of-bounds integers", () => {
+   it("rejects wildcard origins, credentialed URLs, and out-of-bounds integers", () => {
       expect(() => parseAllowedOrigin("*", "http://localhost:3000")).toThrow(TypeError)
+      expect(() =>
+         parseAllowedOrigin("http://user:pass@localhost:3000", "http://localhost:3000"),
+      ).toThrow(TypeError)
       expect(() =>
          parseBoundedInteger("2097152", 16384, 1024, 1048576, "SOCKET_MAX_HTTP_BUFFER_SIZE"),
       ).toThrow(RangeError)

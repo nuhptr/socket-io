@@ -19,14 +19,14 @@ import { ChatPresenter } from "./presenters/chat.presenter.js"
  *
  * @returns {void}
  */
-function startApplication() {
+export function startApplication() {
    const serverConfiguration = createServerConfiguration(process.env)
    const moduleDirectoryPath = dirname(fileURLToPath(import.meta.url))
    const expressApplication = express()
    const httpServer = http.createServer(expressApplication)
 
    expressApplication.disable("x-powered-by")
-   expressApplication.use(createSecurityHeadersMiddleware())
+   expressApplication.use(createSecurityHeadersMiddleware(serverConfiguration.allowedClientOrigin))
    expressApplication.use(express.static(join(moduleDirectoryPath, "public")))
 
    const socketServer = new Server(httpServer, {
@@ -55,4 +55,6 @@ function startApplication() {
    })
 }
 
-startApplication()
+if (import.meta.main) {
+   startApplication()
+}

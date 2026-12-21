@@ -2,42 +2,44 @@ import { describe, expect, test } from "bun:test"
 import { createServerConfiguration } from "../models/server-configuration.model.js"
 
 describe("createServerConfiguration validation", () => {
-   test("rejects wildcard or malformed CLIENT_ORIGIN values", () => {
-      expect(() => createServerConfiguration({ CLIENT_ORIGIN: "*" })).toThrow(
-         "Invalid CLIENT_ORIGIN",
-      )
-      expect(() => createServerConfiguration({ CLIENT_ORIGIN: "not-a-url" })).toThrow(
-         "Invalid CLIENT_ORIGIN",
-      )
-      expect(() => createServerConfiguration({ CLIENT_ORIGIN: "ws://localhost:5173" })).toThrow(
-         "Invalid CLIENT_ORIGIN",
-      )
-      expect(() =>
-         createServerConfiguration({ CLIENT_ORIGIN: "http://localhost:5173/chat" }),
-      ).toThrow("Invalid CLIENT_ORIGIN")
+   test("rejects wildcard, credentialed, or malformed CLIENT_ORIGIN values", () => {
+      const invalidOrigins = [
+         "*",
+         "not-a-url",
+         "ws://localhost:5173",
+         "http://localhost:5173/chat",
+         "https://user:secret@localhost:5173",
+         "https://user@localhost:5173",
+      ]
+
+      for (const candidateOrigin of invalidOrigins) {
+         expect(() => createServerConfiguration({ CLIENT_ORIGIN: candidateOrigin })).toThrow(
+            "Invalid CLIENT_ORIGIN",
+         )
+      }
    })
 
-   test("rejects invalid port numbers and non-integer numeric limits", () => {
-      expect(() => createServerConfiguration({ REACT_CHAT_SERVER_PORT: "0" })).toThrow(
-         "Invalid REACT_CHAT_SERVER_PORT",
-      )
-      expect(() => createServerConfiguration({ REACT_CHAT_SERVER_PORT: "65536" })).toThrow(
-         "Invalid REACT_CHAT_SERVER_PORT",
-      )
-      expect(() => createServerConfiguration({ REACT_CHAT_SERVER_PORT: "5000abc" })).toThrow(
-         "Invalid REACT_CHAT_SERVER_PORT",
-      )
-      expect(() => createServerConfiguration({ SOCKET_MAX_HTTP_BUFFER_SIZE: "-1" })).toThrow(
-         "Invalid SOCKET_MAX_HTTP_BUFFER_SIZE",
-      )
-      expect(() => createServerConfiguration({ MAX_MESSAGE_LENGTH: "0" })).toThrow(
-         "Invalid MAX_MESSAGE_LENGTH",
-      )
-      expect(() => createServerConfiguration({ SOCKET_RATE_LIMIT_MAX_EVENTS: "1.5" })).toThrow(
-         "Invalid SOCKET_RATE_LIMIT_MAX_EVENTS",
-      )
-      expect(() => createServerConfiguration({ SOCKET_RATE_LIMIT_WINDOW_MS: "ten" })).toThrow(
-         "Invalid SOCKET_RATE_LIMIT_WINDOW_MS",
-      )
+   test("rejects out-of-bounds and non-integer numeric configuration values", () => {
+      const invalidNumericCases = [
+         ["REACT_CHAT_SERVER_PORT", "0"],
+         ["REACT_CHAT_SERVER_PORT", "65536"],
+         ["REACT_CHAT_SERVER_PORT", "5000abc"],
+         ["SOCKET_MAX_HTTP_BUFFER_SIZE", "1023"],
+         ["SOCKET_MAX_HTTP_BUFFER_SIZE", "1048577"],
+         ["MAX_MESSAGE_LENGTH", "0"],
+         ["MAX_MESSAGE_LENGTH", "2001"],
+         ["SOCKET_RATE_LIMIT_MAX_EVENTS", "0"],
+         ["SOCKET_RATE_LIMIT_MAX_EVENTS", "501"],
+         ["SOCKET_RATE_LIMIT_MAX_EVENTS", "1.5"],
+         ["SOCKET_RATE_LIMIT_WINDOW_MS", "999"],
+         ["SOCKET_RATE_LIMIT_WINDOW_MS", "60001"],
+         ["SOCKET_RATE_LIMIT_WINDOW_MS", "ten"],
+      ]
+
+      for (const [variableName, rawValue] of invalidNumericCases) {
+         expect(() => createServerConfiguration({ [variableName]: rawValue })).toThrow(
+            `Invalid ${variableName}`,
+         )
+      }
    })
 })

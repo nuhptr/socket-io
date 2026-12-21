@@ -1,10 +1,26 @@
 /**
- * Creates Express middleware that attaches defensive HTTP security headers.
- * Use-case: Hardens HTTP responses against MIME sniffing, clickjacking, and untrusted resource loading.
+ * Derives an explicit WebSocket origin string from a validated HTTP or HTTPS client origin.
+ * Use-case: Scopes Content-Security-Policy connect-src to the configured endpoint without wildcard ws:/wss:.
  *
+ * @param {string} allowedClientOrigin - Validated HTTP or HTTPS origin.
+ * @returns {string} Explicit ws: or wss: origin.
+ */
+function deriveWebsocketOrigin(allowedClientOrigin) {
+   const parsedOrigin = new URL(allowedClientOrigin)
+   const websocketProtocol = parsedOrigin.protocol === "https:" ? "wss:" : "ws:"
+   return `${websocketProtocol}//${parsedOrigin.host}`
+}
+
+/**
+ * Creates Express middleware that attaches strict HTTP security headers without inline allowances.
+ * Use-case: Hardens HTTP responses against XSS, MIME sniffing, clickjacking, and untrusted connections.
+ *
+ * @param {string} allowedClientOrigin - Validated client origin used to scope WebSocket connect-src.
  * @returns {import("express").RequestHandler} Express middleware handler.
  */
-export function createSecurityHeadersMiddleware() {
+export function createSecurityHeadersMiddleware(allowedClientOrigin) {
+   const websocketOrigin = deriveWebsocketOrigin(allowedClientOrigin)
+
    return (httpRequest, httpResponse, nextMiddleware) => {
       httpResponse.setHeader("X-Content-Type-Options", "nosniff")
       httpResponse.setHeader("X-Frame-Options", "DENY")
@@ -12,7 +28,7 @@ export function createSecurityHeadersMiddleware() {
       httpResponse.setHeader("Cross-Origin-Resource-Policy", "same-origin")
       httpResponse.setHeader(
          "Content-Security-Policy",
-         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:",
+         `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' ${websocketOrigin}`,
       )
       nextMiddleware()
    }

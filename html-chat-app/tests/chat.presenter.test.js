@@ -22,10 +22,7 @@ describe("ChatPresenter", () => {
       clientHandle.triggerEvent("chat message", "  Hello team!  ")
 
       expect(harness.broadcastEvents).toEqual([
-         {
-            eventName: "chat message",
-            payload: "Hello team!",
-         },
+         { eventName: "chat message", payload: "Hello team!" },
       ])
       expect(clientHandle.emittedEvents).toEqual([])
    })
@@ -43,10 +40,7 @@ describe("ChatPresenter", () => {
 
       expect(harness.broadcastEvents).toEqual([])
       expect(clientHandle.emittedEvents).toEqual([
-         {
-            eventName: "chat error",
-            payload: "Chat message cannot be empty",
-         },
+         { eventName: "chat error", payload: "Chat message cannot be empty" },
          {
             eventName: "chat error",
             payload: "Chat message exceeds maximum length of 5 characters",
@@ -56,10 +50,10 @@ describe("ChatPresenter", () => {
    })
 
    /**
-    * Verifies rate-limited sockets are blocked from broadcasting and cleaned up on disconnect.
-    * Use-case: Protects chat broadcasts from rapid spam bursts and frees memory when clients leave.
+    * Verifies rate-limited sockets are blocked and disconnecting clears their quota for reconnect.
+    * Use-case: Protects broadcasts from spam bursts while resetting state cleanly after disconnect.
     */
-   it("rejects rate-limited messages and clears client state on disconnect", () => {
+   it("rejects rate-limited messages and restores quota after disconnect", () => {
       const harness = createChatPresenterHarness({ maximumEvents: 1 })
       const clientHandle = harness.connectClient("socket-chat-3")
 
@@ -67,10 +61,7 @@ describe("ChatPresenter", () => {
       clientHandle.triggerEvent("chat message", "Second message")
 
       expect(harness.broadcastEvents).toEqual([
-         {
-            eventName: "chat message",
-            payload: "First message",
-         },
+         { eventName: "chat message", payload: "First message" },
       ])
       expect(clientHandle.emittedEvents).toEqual([
          {
@@ -87,5 +78,12 @@ describe("ChatPresenter", () => {
             disconnectReason: "client namespace disconnect",
          },
       })
+
+      const reconnectedHandle = harness.connectClient("socket-chat-3")
+      reconnectedHandle.triggerEvent("chat message", "After reconnect")
+      expect(harness.broadcastEvents).toEqual([
+         { eventName: "chat message", payload: "First message" },
+         { eventName: "chat message", payload: "After reconnect" },
+      ])
    })
 })

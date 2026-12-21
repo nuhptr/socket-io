@@ -36,8 +36,8 @@ export function parseBoundedInteger(
 }
 
 /**
- * Parses and validates an explicit HTTP or HTTPS CORS origin.
- * Use-case: Prevents wildcard or malformed origins from weakening Socket.IO cross-origin boundaries.
+ * Parses and validates an explicit HTTP or HTTPS CORS origin without embedded credentials.
+ * Use-case: Prevents wildcard, credential-bearing, or malformed origins from weakening Socket.IO boundaries.
  *
  * @param {string | undefined} rawOrigin - Raw STANDALONE_CLIENT_ORIGIN string.
  * @param {string} fallbackOrigin - Default origin used when the variable is unset.
@@ -64,6 +64,9 @@ export function parseAllowedOrigin(rawOrigin, fallbackOrigin) {
 
    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
       throw new TypeError("STANDALONE_CLIENT_ORIGIN must use http: or https: protocol")
+   }
+   if (parsedUrl.username !== "" || parsedUrl.password !== "") {
+      throw new TypeError("STANDALONE_CLIENT_ORIGIN must not contain credentials")
    }
 
    return parsedUrl.origin

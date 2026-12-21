@@ -40,11 +40,14 @@ describe("server-configuration.model (basic-server-connection)", () => {
    })
 
    /**
-    * Verifies wildcard and unsafe origin protocols are rejected.
-    * Use-case: Prevents overly permissive CORS origins in Socket.IO server setup.
+    * Verifies wildcard, credential-bearing, and unsafe origin protocols are rejected.
+    * Use-case: Prevents overly permissive or credentialed CORS origins in Socket.IO server setup.
     */
-   it("rejects wildcard or invalid CORS origins", () => {
+   it("rejects wildcard, credentialed, or invalid CORS origins", () => {
       expect(() => parseAllowedOrigin("*", "http://localhost:3000")).toThrow(TypeError)
+      expect(() =>
+         parseAllowedOrigin("http://user:pass@localhost:3000", "http://localhost:3000"),
+      ).toThrow(TypeError)
       expect(() => parseAllowedOrigin("ftp://localhost:3000", "http://localhost:3000")).toThrow(
          TypeError,
       )
